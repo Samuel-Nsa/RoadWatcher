@@ -1,0 +1,6 @@
+{
+  "name": "RoadWatch — Real-Time Accident & Incident Tracker",
+  "description": "Real-time traffic accident and road incident tracker powered by MapLibre GL JS, React, and WebSocket dispatch updates for web and mobile.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

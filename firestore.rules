@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'nsamuel.jacques@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (synched with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.role in ['operator', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedIncident(data) {
+      return data.keys().hasAll([
+          'incidentId', 'ownerId', 'title', 'type', 'severity', 'status',
+          'corridor', 'locationName', 'lng', 'lat', 'lanesAffected',
+          'totalLanes', 'description', 'verifiedReports', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'incidentId', 'ownerId', 'title', 'type', 'severity', 'status',
+          'corridor', 'locationName', 'lng', 'lat', 'lanesAffected',
+          'totalLanes', 'description', 'verifiedReports', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.incidentId)
+        && data.incidentId.size() >= 3
+        && data.incidentId.size() <= 64
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 4
+        && data.title.size() <= 160
+        && data.type in ['collision', 'hazard', 'closure', 'vehicle_fire', 'medical']
+        && data.severity in ['critical', 'major', 'minor']
+        && data.status in ['active', 'responding', 'cleared']
+        && data.corridor is string
+        && data.corridor.size() >= 2
+        && data.corridor.size() <= 64
+        && data.locationName is string
+        && data.locationName.size() >= 3
+        && data.locationName.size() <= 120
+        && (data.lng is number) && data.lng >= -180 && data.lng <= 180
+        && (data.lat is number) && data.lat >= -90 && data.lat <= 90
+        && (data.lanesAffected is int) && data.lanesAffected >= 0 && data.lanesAffected <= 12
+        && (data.totalLanes is int) && data.totalLanes >= 1 && data.totalLanes <= 12
+        && data.description is string
+        && data.description.size() <= 600
+        && (data.verifiedReports is int) && data.verifiedReports >= 1 && data.verifiedReports <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedIncidentForAdminUpdate(data) {
+      return data.keys().hasAll([
+          'incidentId', 'ownerId', 'title', 'type', 'severity', 'status',
+          'corridor', 'locationName', 'lng', 'lat', 'lanesAffected',
+          'totalLanes', 'description', 'verifiedReports', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'incidentId', 'ownerId', 'title', 'type', 'severity', 'status',
+          'corridor', 'locationName', 'lng', 'lat', 'lanesAffected',
+          'totalLanes', 'description', 'verifiedReports', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.incidentId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
+        && data.type in ['collision', 'hazard', 'closure', 'vehicle_fire', 'medical']
+        && data.severity in ['critical', 'major', 'minor']
+        && data.status in ['active', 'responding', 'cleared']
+        && data.corridor is string && data.corridor.size() >= 2 && data.corridor.size() <= 64
+        && data.locationName is string && data.locationName.size() >= 3 && data.locationName.size() <= 120
+        && (data.lng is number) && data.lng >= -180 && data.lng <= 180
+        && (data.lat is number) && data.lat >= -90 && data.lat <= 90
+        && (data.lanesAffected is int) && data.lanesAffected >= 0 && data.lanesAffected <= 12
+        && (data.totalLanes is int) && data.totalLanes >= 1 && data.totalLanes <= 12
+        && data.description is string && data.description.size() <= 600
+        && (data.verifiedReports is int) && data.verifiedReports >= 1 && data.verifiedReports <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTriageDecision(data) {
+      return data.keys().hasAll([
+          'ownerId', 'summary', 'inputMode', 'isTrafficHazard', 'hazardProbability',
+          'incidentCategory', 'categoryConfidence', 'dispatchPriority',
+          'severity', 'severityScore', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'summary', 'inputMode', 'isTrafficHazard', 'hazardProbability',
+          'incidentCategory', 'categoryConfidence', 'dispatchPriority',
+          'severity', 'severityScore', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 400
+        && data.inputMode in ['text', 'image', 'audio', 'multimodal']
+        && data.isTrafficHazard is bool
+        && (data.hazardProbability is number) && data.hazardProbability >= 0 && data.hazardProbability <= 1
+        && data.incidentCategory in ['collision', 'hazard', 'closure', 'vehicle_fire', 'medical']
+        && (data.categoryConfidence is number) && data.categoryConfidence >= 0 && data.categoryConfidence <= 1
+        && data.dispatchPriority in ['immediate_ems', 'highway_patrol', 'caltrans_maintenance', 'monitor_only']
+        && data.severity in ['critical', 'major', 'minor']
+        && (data.severityScore is number) && data.severityScore >= 0 && data.severityScore <= 3
+        && data.createdAt is timestamp;
+    }
+
+    function isValidResearchReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'interactionId', 'prompt', 'corridor', 'reportMarkdown', 'stepCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'interactionId', 'prompt', 'corridor', 'reportMarkdown', 'stepCount', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.interactionId)
+        && data.interactionId.size() >= 4
+        && data.interactionId.size() <= 160
+        && data.prompt is string && data.prompt.size() >= 5 && data.prompt.size() <= 500
+        && data.corridor is string && data.corridor.size() >= 2 && data.corridor.size() <= 80
+        && data.reportMarkdown is string && data.reportMarkdown.size() >= 1 && data.reportMarkdown.size() <= 30000
+        && (data.stepCount is int) && data.stepCount >= 0 && data.stepCount <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerified() && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && (incoming().role == 'operator' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(incidentId)
+        && isVerified()
+        && isValidSavedIncident(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(incidentId)
+        && isVerified()
+        && (
+          (isAdmin() && isValidSavedIncidentForAdminUpdate(incoming()) && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+          (
+            isValidSavedIncident(incoming())
+            && existing().ownerId == request.auth.uid
+            && existing().status != 'cleared'
+            && incoming().ownerId == existing().ownerId
+            && incoming().incidentId == existing().incidentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'lanesAffected', 'description', 'updatedAt'])) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['verifiedReports', 'updatedAt']) && incoming().verifiedReports == existing().verifiedReports + 1)
+            )
+          )
+        );
+      allow delete: if isValidId(incidentId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /triage_decisions/{decisionId} {
+      allow get: if isValidId(decisionId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(decisionId)
+        && isVerified()
+        && isValidTriageDecision(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(decisionId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /research_reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidResearchReport(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reportId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

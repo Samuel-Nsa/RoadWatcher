@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated RoadWatch dispatcher or field operator profile without sensitive PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Operator display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["operator", "admin"],
+          "description": "Role assigned to the operator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "SavedIncident": {
+      "title": "SavedIncident",
+      "description": "Traffic incident report persisted to Firestore by an authenticated operator.",
+      "type": "object",
+      "properties": {
+        "incidentId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable RoadWatch incident identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Creator Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160,
+          "description": "Concise incident summary."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["collision", "hazard", "closure", "vehicle_fire", "medical"],
+          "description": "Classified incident category."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "major", "minor"],
+          "description": "Severity level affecting routing weights."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "responding", "cleared"],
+          "description": "Current operational status."
+        },
+        "corridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Highway or arterial corridor name."
+        },
+        "locationName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Cross-street, exit, or milepost description."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate."
+        },
+        "lanesAffected": {
+          "type": "integer",
+          "description": "Number of blocked lanes (0-12)."
+        },
+        "totalLanes": {
+          "type": "integer",
+          "description": "Total lanes on the segment (1-12)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Field or dispatch notes."
+        },
+        "verifiedReports": {
+          "type": "integer",
+          "description": "Confirmed sightings count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "incidentId",
+        "ownerId",
+        "title",
+        "type",
+        "severity",
+        "status",
+        "corridor",
+        "locationName",
+        "lng",
+        "lat",
+        "lanesAffected",
+        "totalLanes",
+        "description",
+        "verifiedReports",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TriageDecision": {
+      "title": "TriageDecision",
+      "description": "Calibrated Decisions API (gemini-decision-1) classification and rubric score.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "inputMode": {
+          "type": "string",
+          "enum": ["text", "image", "audio", "multimodal"]
+        },
+        "isTrafficHazard": {
+          "type": "boolean"
+        },
+        "hazardProbability": {
+          "type": "number"
+        },
+        "incidentCategory": {
+          "type": "string",
+          "enum": ["collision", "hazard", "closure", "vehicle_fire", "medical"]
+        },
+        "categoryConfidence": {
+          "type": "number"
+        },
+        "dispatchPriority": {
+          "type": "string",
+          "enum": ["immediate_ems", "highway_patrol", "caltrans_maintenance", "monitor_only"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "major", "minor"]
+        },
+        "severityScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "summary",
+        "inputMode",
+        "isTrafficHazard",
+        "hazardProbability",
+        "incidentCategory",
+        "categoryConfidence",
+        "dispatchPriority",
+        "severity",
+        "severityScore",
+        "createdAt"
+      ]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Autonomous Deep Research corridor safety & emergency analysis report.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "interactionId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "corridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "reportMarkdown": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30000
+        },
+        "stepCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "interactionId",
+        "prompt",
+        "corridor",
+        "reportMarkdown",
+        "stepCount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII operator profile keyed by Firebase Auth UID."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/SavedIncident" },
+      "description": "User-persisted traffic incident records."
+    },
+    "/triage_decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/TriageDecision" },
+      "description": "Saved Gemini Decisions API triage evaluations."
+    },
+    "/research_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "Saved Gemini Deep Research reports."
+    }
+  }
+}
