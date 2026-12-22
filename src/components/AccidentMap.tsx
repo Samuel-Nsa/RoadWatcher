@@ -87,6 +87,9 @@ export const AccidentMap: React.FC<AccidentMapProps> = ({
   routeRef.current = evasionRoute;
   const showGraphRef = useRef(showGraphNetwork);
   showGraphRef.current = showGraphNetwork;
+  const regionZoomRef = useRef(regionZoom);
+  regionZoomRef.current = regionZoom;
+  const prevFlyToIdRef = useRef<string | null>(null);
 
   const getGlobeOrbitZoom = () => (compactRef.current ? 1.42 : 2.05);
 
@@ -693,7 +696,7 @@ export const AccidentMap: React.FC<AccidentMapProps> = ({
               isGlobeOrbitRef.current = false;
               map.easeTo({
                 center: geom.coordinates,
-                zoom: Math.max(Math.min(zoom + 0.5, 16), regionZoom),
+                zoom: Math.max(Math.min(zoom + 0.5, 16), regionZoomRef.current),
                 pitch: is3DRef.current ? DEFAULT_3D_PITCH : 0,
               });
             }
@@ -820,9 +823,15 @@ export const AccidentMap: React.FC<AccidentMapProps> = ({
       ]);
     }
 
-    if (selectedIncidentId) {
+    if (!selectedIncidentId) {
+      prevFlyToIdRef.current = null;
+      return;
+    }
+
+    if (prevFlyToIdRef.current !== selectedIncidentId) {
       const target = incidents.find((item) => item.id === selectedIncidentId);
       if (target) {
+        prevFlyToIdRef.current = selectedIncidentId;
         setIsGlobeOrbit(false);
         isGlobeOrbitRef.current = false;
         map.flyTo({

@@ -31,7 +31,10 @@ import { AccidentMap } from './AccidentMap';
 import { AnalyticsView } from './AnalyticsView';
 import { DeepResearchPanel } from './DeepResearchPanel';
 import { FilterBar } from './FilterBar';
-import { IncidentDetailPanel } from './IncidentDetailPanel';
+import {
+  IncidentDetailPanel,
+  type DispatchCoordinationPayload,
+} from './IncidentDetailPanel';
 import { IncidentLogList } from './IncidentLogList';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
@@ -62,6 +65,10 @@ interface MobileAppShellProps {
   onEmitSample: () => void;
   onReportIncident: (input: NewIncidentInput) => Promise<void>;
   onUpdateStatus: (id: string, status: IncidentStatus) => Promise<void>;
+  onCoordinateDispatch?: (
+    id: string,
+    payload: DispatchCoordinationPayload,
+  ) => Promise<void>;
   onVerifyIncident: (id: string) => Promise<void>;
   loading: boolean;
   isEmbeddedPreview?: boolean;
@@ -100,6 +107,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   onToggleLiveStream,
   onReportIncident,
   onUpdateStatus,
+  onCoordinateDispatch,
   onVerifyIncident,
   loading,
   isEmbeddedPreview = false,
@@ -489,8 +497,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             />
             <IncidentDetailPanel
               incident={selectedIncident}
+              regionId={regionId}
               onClose={() => setDetailSheetOpen(false)}
               onUpdateStatus={onUpdateStatus}
+              onCoordinateDispatch={onCoordinateDispatch}
               onVerify={onVerifyIncident}
               variant="sheet"
             />

@@ -27,7 +27,10 @@ import { AccidentMap } from './components/AccidentMap';
 import { AnalyticsView } from './components/AnalyticsView';
 import { DeepResearchPanel } from './components/DeepResearchPanel';
 import { FilterBar } from './components/FilterBar';
-import { IncidentDetailPanel } from './components/IncidentDetailPanel';
+import {
+  IncidentDetailPanel,
+  type DispatchCoordinationPayload,
+} from './components/IncidentDetailPanel';
 import { IncidentLogList } from './components/IncidentLogList';
 import { IncidentTableView } from './components/IncidentTableView';
 import { MobileAppShell } from './components/MobileAppShell';
@@ -255,6 +258,21 @@ export default function App() {
     setToastMessage(`Updated ${id} status to ${status}`);
   };
 
+  const handleCoordinateDispatch = async (
+    id: string,
+    payload: DispatchCoordinationPayload,
+  ) => {
+    await updateIncident(id, {
+      responderUnit: payload.responderUnit,
+      status: payload.status,
+      note: payload.note,
+    });
+    if (verifiedUid && payload.status) {
+      void updateIncidentStatusInFirestore(id, payload.status).catch(() => {});
+    }
+    setToastMessage(`Dispatched ${payload.responderUnit} on ${id}`);
+  };
+
   const handleVerifyIncident = async (id: string) => {
     await verifyIncident(id);
     setToastMessage(`Confirmed sighting on ${id}`);
@@ -303,6 +321,7 @@ export default function App() {
           onEmitSample={handleEmitSample}
           onReportIncident={handleReportSubmit}
           onUpdateStatus={handleUpdateStatus}
+          onCoordinateDispatch={handleCoordinateDispatch}
           onVerifyIncident={handleVerifyIncident}
           loading={loading}
           regionId={regionId}
@@ -709,8 +728,10 @@ export default function App() {
               <aside className="w-[360px] shrink-0 overflow-hidden">
                 <IncidentDetailPanel
                   incident={selectedIncident}
+                  regionId={regionId}
                   onClose={() => setSelectedIncidentId(null)}
                   onUpdateStatus={handleUpdateStatus}
+                  onCoordinateDispatch={handleCoordinateDispatch}
                   onVerify={handleVerifyIncident}
                 />
               </aside>
@@ -740,8 +761,10 @@ export default function App() {
               <aside className="w-[360px] shrink-0 overflow-hidden">
                 <IncidentDetailPanel
                   incident={selectedIncident}
+                  regionId={regionId}
                   onClose={() => setSelectedIncidentId(null)}
                   onUpdateStatus={handleUpdateStatus}
+                  onCoordinateDispatch={handleCoordinateDispatch}
                   onVerify={handleVerifyIncident}
                 />
               </aside>
@@ -862,6 +885,7 @@ export default function App() {
                     onEmitSample={handleEmitSample}
                     onReportIncident={handleReportSubmit}
                     onUpdateStatus={handleUpdateStatus}
+                    onCoordinateDispatch={handleCoordinateDispatch}
                     onVerifyIncident={handleVerifyIncident}
                     loading={loading}
                     isEmbeddedPreview

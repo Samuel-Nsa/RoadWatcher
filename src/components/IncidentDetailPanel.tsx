@@ -1,13 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Flame,
+  HeartPulse,
   MapPin,
+  Phone,
+  PhoneCall,
+  Radio,
+  Send,
+  Shield,
   ShieldCheck,
   Truck,
   X,
 } from 'lucide-react';
+import type { RegionId } from '../data/regions';
 import type { Incident, IncidentStatus } from '../types/incident';
+import {
+  buildDispatchPayload,
+  formatDispatchBrief,
+  getEmergencyDirectory,
+  getRecommendedServiceCategory,
+  type EmergencyAgency,
+  type EmergencyServiceCategory,
+} from '../utils/emergencyServices';
 import {
   formatClockTime,
   formatRelativeTime,
@@ -16,25 +34,63 @@ import {
   STATUS_LABELS,
 } from '../utils/incidents';
 
+export interface DispatchCoordinationPayload {
+  responderUnit: string;
+  status?: IncidentStatus;
+  note: string;
+}
+
 interface IncidentDetailPanelProps {
   incident: Incident;
+  regionId?: RegionId;
   onClose: () => void;
   onUpdateStatus: (id: string, status: IncidentStatus) => Promise<void>;
+  onCoordinateDispatch?: (
+    id: string,
+    payload: DispatchCoordinationPayload,
+  ) => Promise<void>;
   onVerify: (id: string) => Promise<void>;
   variant?: 'panel' | 'sheet';
 }
 
 const STATUS_OPTIONS: IncidentStatus[] = ['active', 'responding', 'cleared'];
 
+const CATEGORY_ICONS: Record<
+  EmergencyServiceCategory,
+  React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+> = {
+  police: Shield,
+  fire: Flame,
+  ems: HeartPulse,
+  highway: Radio,
+};
+
 export const IncidentDetailPanel: React.FC<IncidentDetailPanelProps> = ({
   incident,
+  regionId,
   onClose,
   onUpdateStatus,
+  onCoordinateDispatch,
   onVerify,
   variant = 'panel',
 }) => {
   const [updatingStatus, setUpdatingStatus] = useState<IncidentStatus | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [dispatchingAgencyId, setDispatchingAgencyId] = useState<string | null>(null);
+  const [lastDispatchedAgency, setLastDispatchedAgency] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [copiedBrief, setCopiedBrief] = useState(false);
+
+  const directory = getEmergencyDirectory(regionId, incident.id);
+  const recommendedCategory = getRecommendedServiceCategory(incident.type);
+
+  useEffect(() => {
+    setLastDispatchedAgency(null);
+    setCopiedBrief(false);
+    setDispatchingAgencyId(null);
+  }, [incident.id]);
 
   const handleStatusChange = async (next: IncidentStatus) => {
     if (next === incident.status || updatingStatus) return;
@@ -53,6 +109,56 @@ export const IncidentDetailPanel: React.FC<IncidentDetailPanelProps> = ({
       await onVerify(incident.id);
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const handleCoordinateAgency = async (agency: EmergencyAgency) => {
+    if (dispatchingAgencyId) return;
+    setDispatchingAgencyId(agency.id);
+    try {
+      const payload = buildDispatchPayload(incident, agency);
+      if (onCoordinateDispatch) {
+        await onCoordinateDispatch(incident.id, payload);
+      } else if (payload.status) {
+        await onUpdateStatus(incident.id, payload.status);
+      }
+      setLastDispatchedAgency({ id: agency.id, name: agency.agencyName });
+    } finally {
+      setDispatchingAgencyId(null);
+    }
+  };
+
+  const handleCopyBrief = async () => {
+    const brief = formatDispatchBrief(incident, directory);
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(brief);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = brief;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedBrief(true);
+      window.setTimeout(() => setCopiedBrief(false), 2000);
     }
   };
 
@@ -216,6 +322,150 @@ export const IncidentDetailPanel: React.FC<IncidentDetailPanelProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* Quick-Action Emergency Services Dialer */}
+        <div
+          data-testid="emergency-dialer-widget"
+          className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-800/40"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <PhoneCall className="h-3.5 w-3.5 text-red-600 dark:text-red-400" aria-hidden="true" />
+              <span>Emergency Dialer</span>
+            </div>
+            <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {directory.networkLabel}
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-2">
+            <a
+              href={directory.primaryTelHref}
+              data-testid="primary-emergency-dial"
+              aria-label={`Dial ${directory.primaryAgencyLabel}`}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500"
+            >
+              <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">
+                Dial {directory.primaryNumber} Emergency
+              </span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleCopyBrief}
+              data-testid="copy-cad-brief-btn"
+              aria-label="Copy CAD dispatch brief"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {copiedBrief ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>CAD Brief</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            {directory.agencies.map((agency) => {
+              const Icon = CATEGORY_ICONS[agency.category];
+              const isRecommended = agency.category === recommendedCategory;
+              const isDispatching = dispatchingAgencyId === agency.id;
+              const isDispatched = lastDispatchedAgency?.id === agency.id;
+
+              return (
+                <div
+                  key={agency.id}
+                  data-testid={`dialer-agency-${agency.category}`}
+                  className={`flex min-w-0 flex-col justify-between rounded-lg border bg-white p-2 dark:bg-slate-900 ${
+                    isRecommended
+                      ? 'border-red-300 dark:border-red-800/80'
+                      : 'border-slate-200 dark:border-slate-700/80'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+                        <Icon
+                          className={`h-3 w-3 shrink-0 ${
+                            isRecommended
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                          aria-hidden={true}
+                        />
+                        <span className="truncate">{agency.shortLabel}</span>
+                      </span>
+                      {isRecommended && (
+                        <span className="shrink-0 text-[10px] font-semibold text-red-600 dark:text-red-400">
+                          Priority
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {agency.agencyName}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">
+                      {agency.phoneDisplay}
+                    </div>
+                  </div>
+
+                  <div className="mt-2 grid grid-cols-[auto_1fr] gap-1.5">
+                    <a
+                      href={agency.telHref}
+                      aria-label={`Call ${agency.agencyName} at ${agency.phoneDisplay}`}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                    >
+                      <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>Call</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      disabled={dispatchingAgencyId !== null}
+                      onClick={() => handleCoordinateAgency(agency)}
+                      data-testid={`dispatch-btn-${agency.category}`}
+                      aria-label={`Dispatch and log ${agency.agencyName}`}
+                      className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50 ${
+                        isDispatched
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
+                      }`}
+                    >
+                      {isDispatched ? (
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Send className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isDispatching ? '...' : isDispatched ? 'Logged' : 'Dispatch'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {lastDispatchedAgency && (
+            <div
+              role="status"
+              data-testid="dialer-dispatch-confirmation"
+              className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Logged dispatch to {lastDispatchedAgency.name} · Timeline updated
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Commuter Verification */}
