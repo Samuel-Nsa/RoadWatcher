@@ -622,7 +622,8 @@ export const AccidentMap: React.FC<AccidentMapProps> = ({
           'circle-radius': 20,
           'circle-color': 'transparent',
           'circle-stroke-width': 2.5,
-          'circle-stroke-color': '#0f172a',
+          'circle-stroke-color':
+            mapThemeRef.current === 'dark' ? '#f8fafc' : '#0f172a',
         },
       });
     }

@@ -27,6 +27,38 @@
   opacity: 0.75;
 }
 
+.dark .maplibregl-ctrl-group {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #334155;
+  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.5);
+}
+
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: #334155;
+}
+
+.dark .maplibregl-ctrl-group button:hover {
+  background-color: #1e293b;
+}
+
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background: rgba(15, 23, 42, 0.82) !important;
+  color: #cbd5e1 !important;
+}
+
+.dark .maplibregl-ctrl-attrib a {
+  color: #93c5fd !important;
+}
+
+.dark .maplibregl-ctrl-attrib-button {
+  background-color: rgba(30, 41, 59, 0.92) !important;
+  filter: invert(0.92);
+}
+
 .maplibregl-popup-content {
   padding: 0 !important;
   background: transparent !important;

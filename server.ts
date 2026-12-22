@@ -368,9 +368,14 @@ app.patch('/api/incidents/:id', (req, res) => {
     estimatedClearanceMinutes:
       nextStatus === 'cleared'
         ? null
-        : body.estimatedClearanceMinutes !== undefined
-          ? body.estimatedClearanceMinutes
-          : current.estimatedClearanceMinutes,
+        : body.estimatedClearanceMinutes === null
+          ? null
+          : typeof body.estimatedClearanceMinutes === 'number' &&
+              Number.isFinite(body.estimatedClearanceMinutes) &&
+              body.estimatedClearanceMinutes >= 0 &&
+              body.estimatedClearanceMinutes <= 1440
+            ? Math.round(body.estimatedClearanceMinutes)
+            : current.estimatedClearanceMinutes,
     updatedAt: nowIso,
     timeline:
       timelineMessages.length > 0
